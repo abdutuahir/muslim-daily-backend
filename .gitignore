@@ -1,4 +1,4 @@
-db/*.sqlite
+db/muslimdaily.sqlite
 node_modules
 
 .env.local
