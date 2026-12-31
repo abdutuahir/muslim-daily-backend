@@ -1,16 +1,17 @@
 
-name: Run Node.js Server
+name: Deploy Express.js Server
 
 on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 jobs:
-  run-server:
+  deploy:
+    name: Deploy Node.js Application
     runs-on: ubuntu-latest
-    timeout-minutes: 350
 
     steps:
       - name: Checkout repository
@@ -20,16 +21,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Install PM2
-        run: npm install -g pm2
+      - name: Validate application
+        run: node --check index.js
 
-      - name: Start Node.js server
-        run: pm2 start index.js --name node-server
-
-      - name: Verify server
-        run: pm2 status
+      - name: Deploy to Render
+        run: |
+          curl --fail --request POST \
+            --url "https://api.render.com/deploy/${{ secrets.RENDER_SERVICE_ID }}?key=${{ secrets.RENDER_DEPLOY_KEY }}" \
+            --header "Accept: application/json"
