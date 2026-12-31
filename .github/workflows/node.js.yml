@@ -38,3 +38,6 @@ jobs:
 
       - name: Deployment complete
         run: echo "Express API deployment completed."
+
+      - name: run app
+        run: npm run dev
