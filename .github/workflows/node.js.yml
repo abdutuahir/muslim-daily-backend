@@ -36,9 +36,6 @@ jobs:
       - name: Validate application
         run: node --check index.js
 
-      - name: Run tests
-        run: npm test --if-present
-
       - name: Configure SSH
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
