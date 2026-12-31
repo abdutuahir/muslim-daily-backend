@@ -1,5 +1,5 @@
 
-name: Deploy Express.js Server
+name: Deploy Express API
 
 on:
   push:
@@ -8,13 +8,20 @@ on:
 
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
+
 jobs:
   deploy:
-    name: Deploy Node.js Application
+    name: Build and Deploy
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -29,8 +36,58 @@ jobs:
       - name: Validate application
         run: node --check index.js
 
-      - name: Deploy to Render
+      - name: Run tests
+        run: npm test --if-present
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
         run: |
-          curl --fail --request POST \
-            --url "https://api.render.com/deploy/${{ secrets.RENDER_SERVICE_ID }}?key=${{ secrets.RENDER_DEPLOY_KEY }}" \
-            --header "Accept: application/json"
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          ssh-keyscan -H "$SERVER_HOST" >> ~/.ssh/known_hosts
+
+      - name: Deploy application
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          APP_PATH: /var/www/my-node-api
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+            "$SERVER_USER@$SERVER_HOST" \
+            "mkdir -p $APP_PATH"
+
+          rsync -az --delete \
+            --exclude='.git' \
+            --exclude='node_modules' \
+            -e "ssh -i ~/.ssh/deploy_key" \
+            ./ "$SERVER_USER@$SERVER_HOST:$APP_PATH/"
+
+          ssh -i ~/.ssh/deploy_key \
+            "$SERVER_USER@$SERVER_HOST" << 'EOF'
+              set -e
+
+              cd /var/www/my-node-api
+
+              npm ci --omit=dev
+
+              if pm2 describe my-node-api >/dev/null 2>&1; then
+                pm2 reload my-node-api
+              else
+                pm2 start index.js --name my-node-api
+              fi
+
+              pm2 save
+
+              sleep 3
+
+              curl --fail http://127.0.0.1:3000/health
+          EOF
+
+      - name: Deployment complete
+        run: echo "Express API deployment completed."
