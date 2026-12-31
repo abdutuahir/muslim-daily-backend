@@ -40,7 +40,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    needs: build
     steps:
       - name: Run app
         id: run
-        run: node index.js
+        run: npm run dev
