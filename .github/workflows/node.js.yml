@@ -1,5 +1,5 @@
 
-name: Run Node.js Application
+name: Run Node.js Server
 
 on:
   push:
@@ -8,8 +8,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  run:
+  run-server:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
 
     steps:
       - name: Checkout repository
@@ -19,14 +20,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
 
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          elif [ -f package.json ]; then
-            npm install
-          fi
+        run: npm ci
 
-      - name: Run Node.js application
-        run: node index.js
+      - name: Install PM2
+        run: npm install -g pm2
+
+      - name: Start Node.js server
+        run: pm2 start index.js --name node-server
+
+      - name: Verify server
+        run: pm2 status
