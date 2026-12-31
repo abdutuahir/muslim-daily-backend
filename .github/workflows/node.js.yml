@@ -35,6 +35,11 @@ jobs:
             npm install
           fi
 
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./
+
   deploy:
     environment:
       name: github-pages
